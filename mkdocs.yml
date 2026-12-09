@@ -108,6 +108,10 @@ nav:
       - AVI Integration: analysis/avi-integration.md
   - LSFT Plugin:
       - Overview: lsft/index.md
+      - 3D-Printed Parts: lsft/3d-printed-parts.md
+      - Hardware & Assembly: lsft/hardware.md
+      - Pin & Connector Reference: lsft/pinout.md
+      - Firmware: lsft/firmware.md
 
 extra:
   generator: false

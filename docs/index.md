@@ -57,6 +57,17 @@ from synchronized image capture to automated activity analysis.</p>
     [User Guide](analysis/user-guide.md) ·
     [Circadian analysis](analysis/circadian-analysis.md)
 
+-   :material-cube-scan:{ .lg .middle } &nbsp; **LSFT Plugin**
+
+    ---
+
+    Light-sheet fluorescence tomography: 3D reconstruction from rotational
+    light-sheet data, with the ESP32 and galvo electronics in a printed box.
+
+    [:octicons-arrow-right-24: Overview](lsft/index.md) ·
+    [Hardware](lsft/hardware.md) ·
+    [3D-printed parts](lsft/3d-printed-parts.md)
+
 </div>
 
 ## How the toolkit fits together

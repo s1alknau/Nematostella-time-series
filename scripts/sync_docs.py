@@ -8,7 +8,9 @@ the relevant ones in before building. The copies are git-ignored.
 Sources:
   * this repo (recording plugin): CHANGELOG.md, Nematostella_circadian_cycle.md
   * the analysis plugin (napari-hdf5-activity): README + guides
-  * the LSFT plugin (napari-lsft): README + demo asset
+  * the LSFT plugin (napari-lsft): README + demo asset, the galvo box
+    assembly guide with its renders and print files, the pin reference and
+    the firmware README
 
 Each external repo location is resolved in this order:
   1. env var ANALYSIS_REPO / LSFT_REPO (used by the CI workflow)
@@ -21,6 +23,8 @@ Run before `mkdocs serve` or `mkdocs build`:
 from __future__ import annotations
 
 import os
+import posixpath
+import re
 import shutil
 from pathlib import Path
 
@@ -71,9 +75,62 @@ LSFT_REWRITES = [
     # files"), so they are rewritten to absolute GitHub URLs here instead of
     # being changed in the README.
     ("(acquisition/acquire_lsft.py)", f"({_LSFT_BLOB}acquisition/acquire_lsft.py)"),
-    ("(firmware/README.md)", f"({_LSFT_BLOB}firmware/README.md)"),
-    ("(firmware/)", f"({_LSFT_TREE}firmware)"),
+    ("(firmware/README.md)", "(firmware.md)"),
+    ("(firmware/)", "(firmware.md)"),
+    ("(hardware/galvo-box/README.md)", "(hardware.md)"),
 ]
+
+# Further LSFT pages, laid out like the Recording Plugin section:
+#   napari-lsft path                  -> docs/lsft/<page>
+LSFT_PAGES = {
+    "hardware/galvo-box/README.md": "hardware.md",
+    "firmware/PINOUT.md": "pinout.md",
+    "firmware/README.md": "firmware.md",
+}
+# Links between those pages stay on the site; the 3D-printed parts page
+# (docs/lsft/3d-printed-parts.md, kept in this repo) serves the STL files.
+LSFT_PAGE_LINKS = {
+    "firmware/PINOUT.md": "pinout.md",
+    "firmware/README.md": "firmware.md",
+    "README.md": "index.md",
+    "hardware/galvo-box/README.md": "hardware.md",
+    "hardware/galvo-box/stl/": "3d-printed-parts.md",
+}
+# Renders of the assembly guide and the print files
+GALVO_DIR = "hardware/galvo-box"
+GALVO_IMAGES = "images/galvo-box"
+GALVO_STL = "STL"
+
+_LINK = re.compile(r"\]\(([^)\s]+)\)")
+
+
+def rewrite_lsft_links(text: str, src_rel: str) -> str:
+    """Point repo-relative links of a napari-lsft page at the site or GitHub.
+
+    Links to another synced page stay on the site, the guide's renders are
+    copied next to it, and everything else (source files, folders) goes to
+    the file on GitHub, so nothing dangles on the site.
+    """
+    base = posixpath.dirname(src_rel)
+
+    def fix(m: re.Match) -> str:
+        target = m.group(1)
+        if re.match(r"^(https?:|mailto:|#)", target):
+            return m.group(0)
+        path, _, anchor = target.partition("#")
+        anchor = f"#{anchor}" if anchor else ""
+        if base == GALVO_DIR and path.startswith("images/"):
+            return f"]({GALVO_IMAGES}/{path[len('images/'):]})"
+        full = posixpath.normpath(posixpath.join(base, path))
+        if path.endswith("/"):
+            full += "/"
+        if full in LSFT_PAGE_LINKS:
+            return f"]({LSFT_PAGE_LINKS[full]}{anchor})"
+        if full.endswith("/"):
+            return f"]({_LSFT_TREE}{full.rstrip('/')})"
+        return f"]({_LSFT_BLOB}{full}{anchor})"
+
+    return _LINK.sub(fix, text)
 
 # Text rewrites applied to the copied analysis markdown (in order):
 #  - point internal links at the renamed pages in docs/analysis/
@@ -196,6 +253,23 @@ def main() -> None:
                 print(f"WARNING: {src_rel} not found in LSFT repo, skipping")
                 continue
             copy(src, DOCS / "lsft" / dst_name)
+
+        for src_rel, dst_name in LSFT_PAGES.items():
+            src = lsft_repo / src_rel
+            if not src.exists():
+                print(f"WARNING: {src_rel} not found in LSFT repo, skipping")
+                continue
+            dst = DOCS / "lsft" / dst_name
+            text = rewrite_lsft_links(src.read_text(encoding="utf-8"), src_rel)
+            dst.parent.mkdir(parents=True, exist_ok=True)
+            dst.write_text(text, encoding="utf-8")
+            print(f"copied {src_rel} -> {dst.relative_to(ROOT)} (links rewritten)")
+
+        galvo = lsft_repo / GALVO_DIR
+        for img in sorted((galvo / "images").glob("*.png")):
+            copy(img, DOCS / "lsft" / GALVO_IMAGES / img.name)
+        for stl in sorted((galvo / "stl").glob("*.stl")):
+            copy(stl, DOCS / "lsft" / GALVO_STL / stl.name)
 
 
 if __name__ == "__main__":
