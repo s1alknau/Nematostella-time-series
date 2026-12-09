@@ -10,6 +10,10 @@ The LSFT electronics live in one printed enclosure, the galvo box:
 
 Every part fits a 256 × 256 × 256 mm bed (Bambu Lab A1), and every file is already in print orientation.
 
+> **Supports:** where a part needs support, use **tree supports**
+> (Bambu Studio: *Support → Type → tree(auto)*). They touch the part only at
+> a few points, come off cleanly, and keep the nut traps and counterbores free.
+
 How the parts go together, with every screw, is in [Hardware & Assembly](hardware.md).
 
 > **Source of truth:** the files are maintained in
