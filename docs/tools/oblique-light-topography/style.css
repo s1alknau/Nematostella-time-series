@@ -57,3 +57,11 @@ summary { cursor: pointer; color: var(--accent); }
 .progress { font-size: 13px; color: var(--muted); min-height: 1.2em; margin-top: 6px; }
 code { background: var(--bg); padding: 1px 4px; border-radius: 4px; }
 .canvaswrap canvas.empty { display: none; }
+.camvideo { width: 100%; max-width: 720px; max-height: 50vh; background: #000; border-radius: 6px; display: none; margin: 6px 0; }
+.camvideo.on { display: block; }
+.slot .meta { color: var(--muted); font-size: 11px; }
+.slot.cam { border-color: var(--accent); }
+.caltable { border-collapse: collapse; font-size: 12px; margin: 6px 0; }
+.caltable td, .caltable th { border: 1px solid var(--line); padding: 2px 8px; text-align: right; }
+.caltable:empty { display: none; }
+.ctl { display: flex; flex-direction: column; gap: 3px; font-size: 13px; color: var(--muted); }

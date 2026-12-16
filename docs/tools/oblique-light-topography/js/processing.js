@@ -32,8 +32,18 @@
     glintRatio: 1.6,                  // Glanzpunkt: >= 60 % heller als Umgebung
     smooth: true,
     normSigmaMm: 4.0,                 // Glaettung der Hintergrundschaetzung
-    highpassMm: 3.4,                  // tiefe Frequenzen der Hoehe entfernen
+    highpassMm: 3.4,                  // tiefe Frequenzen der Hoehe entfernen (0 = aus)
     sign: 1,
+    useReference: true,               // Referenzbilder ohne Probe nutzen, falls alle 4 vorhanden
+    refMinFrac: 0.02,                 // Referenz dunkler als 2 % ihres 99-%-Werts -> ungueltig
+    autoReflect: true,                // LED-Spiegelungen automatisch maskieren
+    reflectRatio: 2.0,                // Kern: >= 2x heller als die Umgebung (Top-Hat, je Richtung)
+    reflectLowRatio: 1.1,             // Rand: vom Kern aus wachsen, solange >= 1.1x (Hysterese)
+    reflectUnique: 1.3,               // in dieser Richtung >= 1.3x staerker als in jeder anderen
+    reflectSizeMm: 2.0,               // Strukturgroesse: Punkte kleiner als das gelten als Spiegelung
+    reflectDilateMm: 0.5,
+    reflectMaxAreaMm2: 12,            // groessere zusammenhaengende Flaechen sind keine Spiegelung
+    calib: null,                      // { k, nRef, nSample } -> Steigung und Hoehe in um
   };
 
   // ---------------- Grundoperationen ----------------
@@ -130,6 +140,69 @@
     return m;
   }
 
+  function percentileOf(arr, mask, q, step) {
+    const v = [];
+    for (let i = 0; i < arr.length; i += step) if (mask[i]) v.push(arr[i]);
+    if (!v.length) return 0;
+    v.sort((a, b) => a - b); return v[Math.min(v.length - 1, Math.floor(q * v.length))];
+  }
+  // Zusammenhaengende Flaechen (4er-Nachbarschaft) groesser maxArea entfernen
+  function dropLargeRegions(mask, W, H, maxArea) {
+    const lab = new Int32Array(mask.length), out = Uint8Array.from(mask), stack = new Int32Array(mask.length);
+    let id = 0;
+    for (let s0 = 0; s0 < mask.length; s0++) {
+      if (!mask[s0] || lab[s0]) continue;
+      id++; let sp = 0, n = 0; stack[sp++] = s0; lab[s0] = id;
+      const members = [];
+      while (sp) {
+        const i = stack[--sp]; members.push(i); n++;
+        const x = i % W, y = (i / W) | 0;
+        const nb = [x > 0 ? i - 1 : -1, x < W - 1 ? i + 1 : -1, y > 0 ? i - W : -1, y < H - 1 ? i + W : -1];
+        for (const j of nb) if (j >= 0 && mask[j] && !lab[j]) { lab[j] = id; stack[sp++] = j; }
+      }
+      if (n > maxArea) for (const i of members) out[i] = 0;
+    }
+    return out;
+  }
+  // LED-Spiegelungen (z. B. Spiegelbilder der LEDs in Schalenwand/Deckel):
+  // kleine, kompakte helle Punkte, die nur in EINER Richtung auftreten.
+  // Kriterium je Richtung: Top-Hat T = log I - Oeffnung(log I) mit Fenster
+  // reflectSizeMm (Helligkeit relativ zur direkten Umgebung), Kern T > ln(reflectRatio)
+  // und T um ln(reflectUnique) groesser als in jeder anderen Richtung; Rand per
+  // Hysterese bis ln(reflectLowRatio). Flaechen > reflectMaxAreaMm2 werden
+  // verworfen (grossflaechige Helligkeit ist Brechung/Beleuchtung, kein LED-Bild).
+  // Echte Lackfleck-Serie (Okt. 2026): weiche LED-Spiegelbilder in der
+  // Schalenwand haben nur ~1,6x Kontrast, genauso viel wie Glanzsicheln der
+  // Lackflecken -> lokal nicht trennbar. Deshalb konservativ (Kern >= 2x, nur
+  // kraeftige kompakte Punkte). Zuverlaessiger: Referenzbilder ohne Probe; dort
+  // sind Spiegelungen von Schale/Deckel ebenfalls enthalten und kuerzen sich.
+  function reflectionMask(L, W, H, dish, p, mm) {
+    const N = W * H, ow = Math.max(3, (Math.round(mm(p.reflectSizeMm)) | 1));
+    const T = {};
+    for (const a of ANGLES) {
+      const op = rankFilter(rankFilter(L[a], W, H, ow, false), W, H, ow, true);
+      const t = new Float32Array(N); for (let i = 0; i < N; i++) t[i] = L[a][i] - op[i];
+      T[a] = t;
+    }
+    const hi = Math.log(p.reflectRatio), lo = Math.log(p.reflectLowRatio || p.reflectRatio), un = Math.log(p.reflectUnique);
+    const m = new Uint8Array(N), best = new Int8Array(N).fill(-1), tb = new Float32Array(N);
+    for (let i = 0; i < N; i++) {
+      if (!dish[i]) continue;
+      let k1 = -1, v1 = -Infinity, v2 = -Infinity;
+      for (let k = 0; k < 4; k++) { const v = T[ANGLES[k]][i]; if (v > v1) { v2 = v1; v1 = v; k1 = k; } else if (v > v2) v2 = v; }
+      best[i] = k1; tb[i] = v1;
+      if (v1 > hi && v1 - Math.max(v2, 0) > un) m[i] = 1;
+    }
+    const stack = [];
+    for (let i = 0; i < N; i++) if (m[i]) stack.push(i);
+    while (stack.length) {
+      const i = stack.pop(), x = i % W, y = (i / W) | 0;
+      const nb = [x > 0 ? i - 1 : -1, x < W - 1 ? i + 1 : -1, y > 0 ? i - W : -1, y < H - 1 ? i + W : -1];
+      for (const j of nb) if (j >= 0 && !m[j] && dish[j] && best[j] === best[i] && tb[j] > lo) { m[j] = 1; stack.push(j); }
+    }
+    const kept = dropLargeRegions(m, W, H, p.reflectMaxAreaMm2 * mm(1) * mm(1));
+    return dilate(kept, W, H, Math.max(1, Math.round(mm(p.reflectDilateMm))));
+  }
   // ---------------- Bilddrehung aus Helligkeitsverlauf ----------------
   // Richtung zur LED je Bild = mittlerer Gradient von log(Tiefpass); Modell:
   // Bildwinkel = th0 + s * Laborwinkel (Sticks exakt 90 Grad versetzt).
@@ -342,7 +415,9 @@
 
   // ---------------- Gesamtablauf ----------------
   // input: { W, H, dark, img:{45,135,225,315}, sat (Uint8Array), cx, cy, rPx,
-  //          inImage (Uint8Array, 0 = ausserhalb des Fotos), userMask (optional) }
+  //          inImage (Uint8Array, 0 = ausserhalb des Fotos), userMask (optional),
+  //          ref:{45,135,225,315} (optional, Referenzbilder ohne Probe, gleiche Aufbereitung),
+  //          refDark (optional, sonst dark), refSat (optional, Uint8Array) }
   // progress(text): Rueckmeldung; gibt Promise zurueck (zwischen Stufen kurz an den Browser abgeben)
   async function run(input, params, progress) {
     const p = Object.assign({}, DEFAULTS, params || {});
@@ -356,6 +431,17 @@
       const o = new Float32Array(N), s = input.img[a];
       for (let i = 0; i < N; i++) o[i] = Math.max(0, s[i] - input.dark[i]);
       I[a] = o;
+    }
+    // Referenzbilder ohne Probe (gleiche Beleuchtung, gleiche Kameraposition)
+    const useRef = p.useReference !== false && input.ref && ANGLES.every(a => input.ref[a]);
+    const R = {};
+    if (useRef) {
+      const rd = input.refDark || input.dark;
+      for (const a of ANGLES) {
+        const o = new Float32Array(N), s = input.ref[a];
+        for (let i = 0; i < N; i++) o[i] = Math.max(0, s[i] - rd[i]);
+        R[a] = o;
+      }
     }
     // Fotorand: 1,5 mm Abstand halten (an der Kante liefert die Normierung Ausreisser)
     let inImg = null;
@@ -380,18 +466,53 @@
     const dr = Math.max(1, Math.round(mm(0.14)));
     glint = dilate(glint, W, H, dr);
     const sat = dilate(input.sat || new Uint8Array(N), W, H, dr);
+    // Referenz: zu dunkle oder gesaettigte Stellen unbrauchbar
+    const refBad = new Uint8Array(N);
+    if (useRef) {
+      if (input.refSat) { const rs = dilate(input.refSat, W, H, dr); for (let i = 0; i < N; i++) if (rs[i]) refBad[i] = 1; }
+      for (const a of ANGLES) {
+        const thr = p.refMinFrac * percentileOf(R[a], dish, 0.99, 7);
+        for (let i = 0; i < N; i++) if (R[a][i] <= thr) refBad[i] = 1;
+      }
+    }
+    // LED-Spiegelungen: lokale Suche je Richtung auf log-Helligkeit (mit Referenz: log Bild/Referenz)
+    let reflect = new Uint8Array(N);
+    if (p.autoReflect) {
+      const base = new Uint8Array(N); for (let i = 0; i < N; i++) base[i] = dish[i] && !refBad[i] ? 1 : 0;
+      const Lg = {};
+      for (const a of ANGLES) {
+        const q = new Float32Array(N);
+        if (useRef) for (let i = 0; i < N; i++) q[i] = Math.log((I[a][i] + 1) / (R[a][i] + 1));
+        else for (let i = 0; i < N; i++) q[i] = Math.log1p(I[a][i]);
+        Lg[a] = q;
+      }
+      reflect = reflectionMask(Lg, W, H, base, p, mm);
+    }
     const valid = new Uint8Array(N);
-    let nSat = 0, nGl = 0, nD = 0;
+    let nSat = 0, nGl = 0, nD = 0, nRf = 0, nRb = 0;
     for (let i = 0; i < N; i++) {
-      valid[i] = dish[i] && !sat[i] && !glint[i] ? 1 : 0;
-      if (dish[i]) { nD++; if (sat[i]) nSat++; if (glint[i]) nGl++; }
+      valid[i] = dish[i] && !sat[i] && !glint[i] && !reflect[i] && !refBad[i] ? 1 : 0;
+      if (dish[i]) { nD++; if (sat[i]) nSat++; if (glint[i]) nGl++; if (reflect[i]) nRf++; if (refBad[i]) nRb++; }
     }
 
     await say('Correcting shift and normalising');
     const Nm = {}, vmask = Uint8Array.from(valid), vf = Float32Array.from(valid);
     for (const a of ANGLES) {
-      const P = remap(I[a], W, H, G[a].sx, G[a].sy);
-      Nm[a] = normRobust(P, W, H, valid, mm(p.normSigmaMm));
+      if (useRef) {
+        // Quotient Bild/Referenz enthaelt Hintergrund und LED-Helligkeit bereits.
+        // Nur ein globaler Faktor je Richtung (Belichtung/LED-Drift zwischen den
+        // Aufnahmen); keine lokale Normierung, die wuerde grossflaechige
+        // Steigungen (Linsen, Kuppen > normSigmaMm) mit entfernen.
+        const q = new Float32Array(N);
+        for (let i = 0; i < N; i++) q[i] = refBad[i] ? 0 : I[a][i] / (R[a][i] + 1e-3);
+        const P = remap(q, W, H, G[a].sx, G[a].sy);
+        const med = medianOf(P, valid, 7) || 1;
+        for (let i = 0; i < N; i++) P[i] /= med;
+        Nm[a] = P;
+      } else {
+        const P = remap(I[a], W, H, G[a].sx, G[a].sy);
+        Nm[a] = normRobust(P, W, H, valid, mm(p.normSigmaMm));
+      }
       const vm = remap(vf, W, H, G[a].sx, G[a].sy);
       for (let i = 0; i < N; i++) if (vm[i] <= 0.5) vmask[i] = 0;
       await say('Correcting shift and normalising (' + a + '°)');
@@ -428,17 +549,105 @@
       gy[i] = p.sign * (e1x * d2[i] - e2x * d1[i]) / det;
       mag[i] = Math.hypot(d1[i], d2[i]);
     }
+    // Kalibrierung: Signal -> echte Steigung (dz/dx, einheitenlos).
+    // NAEHERUNG duennes Prisma: Ablenkung ~ (n-1) * Steigung, daher fuer eine
+    // Probe mit anderem Brechungsindex Faktor (nRef-1)/(nSample-1). Gilt nur fuer
+    // brechende (transparente) Proben im selben Aufbau und kleine Steigungen.
+    let calibFactor = 1, zUnit = null;
+    if (p.calib && isFinite(p.calib.k) && p.calib.k !== 0) {
+      calibFactor = p.calib.k;
+      if (p.calib.nRef > 1 && p.calib.nSample > 1) calibFactor *= (p.calib.nRef - 1) / (p.calib.nSample - 1);
+      for (let i = 0; i < N; i++) { gx[i] *= calibFactor; gy[i] *= calibFactor; }
+      zUnit = 'µm';
+    }
     await say('Integrating (Frankot-Chellappa)');
     let z = frankotChellappa(gx, gy, W, H);
-    const zl = blur(z, W, H, mm(p.highpassMm));
-    for (let i = 0; i < N; i++) z[i] = crop[i] ? z[i] - zl[i] : NaN;
+    if (zUnit) { const f = 1000 / pxPerMm; for (let i = 0; i < N; i++) z[i] *= f; }   // Pixel -> um
+    if (p.highpassMm > 0) {
+      const zl = blur(z, W, H, mm(p.highpassMm));
+      for (let i = 0; i < N; i++) z[i] = crop[i] ? z[i] - zl[i] : NaN;
+    } else {
+      // ohne Hochpass: Mittelwert im Auswertebereich abziehen (Offset ist ohnehin unbestimmt)
+      let sm = 0, n = 0; for (let i = 0; i < N; i++) if (crop[i]) { sm += z[i]; n++; }
+      const mz = n ? sm / n : 0;
+      for (let i = 0; i < N; i++) z[i] = crop[i] ? z[i] - mz : NaN;
+    }
     await say('Showing result');
     return {
-      W, H, pxPerMm, d1, d2, gx, gy, mag, z, crop, holes, I,
+      W, H, pxPerMm, d1, d2, gx, gy, mag, z, crop, holes, I, reflect,
       rotation: rot,
       shiftMm: ANGLES.map(a => [G[a].shiftMinMm, G[a].shiftMaxMm]),
-      stats: { satPct: 100 * nSat / nD, glintPct: 100 * nGl / nD, filledPct: 100 * nH / nC },
+      usedReference: !!useRef, calibFactor, zUnit,
+      stats: { satPct: 100 * nSat / nD, glintPct: 100 * nGl / nD, filledPct: 100 * nH / nC,
+               reflectPct: 100 * nRf / nD, refBadPct: 100 * nRb / nD },
       params: p,
+    };
+  }
+
+  // ---------------- Kalibrierung an einer Kugelkappe (Linse) ----------------
+  // opts: { cx, cy, rPx (Ergebnis-Pixel, Rand der Kappe), radiusMm (Kruemmungsradius R),
+  //         convex (true = gewoelbt nach oben), nRef (Brechungsindex des Objekts, optional) }
+  // Wahre Steigung: dz/dx = -/+ x / sqrt(R^2 - r^2) (konvex: Hoehe faellt nach aussen).
+  // Fit g_true = k * g_meas + c (c je Achse: globale Schraeglage), innere 90 % des Radius.
+  // Verwendet die Gradienten vor dem Hochpass; ein bereits kalibriertes Ergebnis
+  // wird ueber result.calibFactor zurueckgerechnet.
+  function calibrateSphere(result, opts) {
+    const { W, H, pxPerMm } = result;
+    const R = opts.radiusMm, sg = opts.convex === false ? 1 : -1;
+    const rin = 0.9 * opts.rPx, f = result.calibFactor || 1;
+    if (!(R > 0) || !(opts.rPx > 0)) throw new Error('radius missing');
+    if (opts.rPx / pxPerMm >= R) throw new Error('cap radius must be smaller than the radius of curvature');
+    const T = [], M = [], AX = [], RAD = [];
+    for (let y = Math.max(0, Math.floor(opts.cy - rin)); y <= Math.min(H - 1, Math.ceil(opts.cy + rin)); y++) {
+      for (let x = Math.max(0, Math.floor(opts.cx - rin)); x <= Math.min(W - 1, Math.ceil(opts.cx + rin)); x++) {
+        const dx = x - opts.cx, dy = y - opts.cy, rp = Math.hypot(dx, dy);
+        if (rp > rin) continue;
+        const i = y * W + x;
+        if (!result.crop[i] || (result.holes && result.holes[i])) continue;
+        const gx = result.gx[i] / f, gy = result.gy[i] / f;
+        if (!isFinite(gx) || !isFinite(gy)) continue;
+        const X = dx / pxPerMm, Y = dy / pxPerMm, den = Math.sqrt(R * R - X * X - Y * Y);
+        const tx = sg * X / den, ty = sg * Y / den;
+        T.push(tx, ty); M.push(gx, gy); AX.push(0, 1);
+        RAD.push(rp > 0 ? (sg * (X * X + Y * Y) / (rp / pxPerMm) / den) : 0, rp > 0 ? (gx * dx + gy * dy) / rp : 0);
+      }
+    }
+    const n = T.length / 2;
+    if (n < 20) throw new Error('too few valid pixels inside the cap');
+    // Normalgleichungen fuer [k, cx, cy]
+    const fitK = (sel) => {
+      let Smm = 0, Sm0 = 0, Sm1 = 0, St0 = 0, St1 = 0, Smt = 0, n0 = 0, n1 = 0;
+      for (let j = 0; j < T.length; j++) {
+        if (!sel(j)) continue;
+        const m = M[j], t = T[j];
+        Smm += m * m; Smt += m * t;
+        if (AX[j] === 0) { Sm0 += m; St0 += t; n0++; } else { Sm1 += m; St1 += t; n1++; }
+      }
+      // k = Cov(m,t)/Var(m) mit getrennten Mittelwerten je Achse
+      const num = Smt - (n0 ? Sm0 * St0 / n0 : 0) - (n1 ? Sm1 * St1 / n1 : 0);
+      const den = Smm - (n0 ? Sm0 * Sm0 / n0 : 0) - (n1 ? Sm1 * Sm1 / n1 : 0);
+      const k = num / den;
+      return { k, c0: n0 ? (St0 - k * Sm0) / n0 : 0, c1: n1 ? (St1 - k * Sm1) / n1 : 0 };
+    };
+    const all = fitK(() => true), fx = fitK(j => AX[j] === 0), fy = fitK(j => AX[j] === 1);
+    let ssr = 0, sst = 0, tm = 0, tmax = 0;
+    for (let j = 0; j < T.length; j++) tm += T[j]; tm /= T.length;
+    for (let j = 0; j < T.length; j++) {
+      const pr = all.k * M[j] + (AX[j] === 0 ? all.c0 : all.c1);
+      ssr += (T[j] - pr) ** 2; sst += (T[j] - tm) ** 2; tmax = Math.max(tmax, Math.abs(T[j]));
+    }
+    // Linearitaet: radiale Komponente, 8 Klassen der wahren Steigung
+    const nb = 8, bins = [];
+    for (let b = 0; b < nb; b++) bins.push({ tSum: 0, mSum: 0, n: 0 });
+    for (let j = 0; j < RAD.length; j += 2) {
+      const t = RAD[j], m = RAD[j + 1], b = Math.min(nb - 1, Math.floor(Math.abs(t) / (tmax + 1e-12) * nb));
+      bins[b].tSum += t; bins[b].mSum += m; bins[b].n++;
+    }
+    return {
+      k: all.k, kx: fx.k, ky: fy.k, offset: [all.c0, all.c1],
+      r2: 1 - ssr / (sst + 1e-30), rms: Math.sqrt(ssr / T.length), slopeMax: tmax, n,
+      linearity: bins.filter(b => b.n).map(b => ({ trueSlope: b.tSum / b.n, measured: b.mSum / b.n, n: b.n })),
+      nRef: opts.nRef || null, radiusMm: R, capRadiusMm: opts.rPx / pxPerMm,
     };
   }
 
@@ -459,7 +668,8 @@
 
   const api = {
     ANGLES, DEFAULTS, run, blur, fitRotation, geometry, frankotChellappa, circleFrom3, srgbToLinear4095,
-    _internal: { remap, normRobust, normConv, fillHoles, bilateral, rankFilter, circleMask },
+    calibrateSphere,
+    _internal: { remap, normRobust, normConv, fillHoles, bilateral, rankFilter, circleMask, reflectionMask, dropLargeRegions },
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.OLT = api;
 })(typeof self !== 'undefined' ? self : this);

@@ -65,4 +65,4 @@ on interference with the direct light, which this geometry does not provide.
 
 <iframe src="../tools/oblique-light-topography/index.html" title="Oblique-Light Topography tool"
         style="width:100%; height:1400px; border:1px solid var(--md-default-fg-color--lightest); border-radius:6px;"
-        loading="lazy"></iframe>
+        allow="camera; fullscreen" loading="lazy"></iframe>

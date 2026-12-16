@@ -64,16 +64,43 @@
       <button id="btnSeqStop">Stop</button>
       <label class="inline"><input id="seqAuto" type="checkbox"> advance automatically every
         <input id="seqAutoSec" type="number" min="2" max="60" value="6" class="num"> s</label>
+      <label class="inline"><input id="seqRef" type="checkbox"> add reference pass (without sample)</label>
     </div>
+    <details id="camBox">
+      <summary>Browser camera (live capture)</summary>
+      <p class="hint" id="camSupport"></p>
+      <div class="row wrap">
+        <label class="grow">Camera <select id="camDev"><option value="">rear camera (default)</option></select></label>
+        <button id="btnCamOpen">Open camera</button>
+        <button id="btnCamClose">Close</button>
+        <button id="btnCamLock">Lock exposure / WB / focus</button>
+      </div>
+      <video id="camVideo" class="camvideo" playsinline muted></video>
+      <div class="grid" id="camCtrls"></div>
+      <p class="hint" id="camInfo"></p>
+      <div class="row wrap">
+        <label>Capture into <select id="camTarget"></select></label>
+        <button id="btnCamShot" class="primary">Capture</button>
+        <label class="inline"><input id="seqCam" type="checkbox"> in the series: capture automatically after switching the light</label>
+        <label>Settle delay (ms) <input id="seqCamDelay" type="number" min="0" max="10000" step="100" value="800" class="num"></label>
+      </div>
+      <p class="hint">Exposure, ISO, white balance and focus must stay identical for all directions. Lock them before the series; the app compares the settings of every capture and warns about differences. The browser never delivers RAW; for linear 12-bit data use the camera app in pro mode (DNG) and import the files.</p>
+    </details>
   </section>
 
   <!-- 3 Bilder -->
   <section class="card" id="sec-img">
     <h2>3 · Images</h2>
-    <p class="hint">Select five photos (JPG/PNG). They are sorted by capture time and assigned in order: dark frame, 45°, 135°, 225°, 315°. Each assignment can be corrected individually. RAW (DNG) is not supported yet.</p>
-    <label class="filebtn">Choose photos <input id="files" type="file" accept="image/*" multiple></label>
+    <p class="hint">Select five photos (JPG/PNG or DNG). They are sorted by capture time and assigned in order: dark frame, 45°, 135°, 225°, 315°. Each assignment can be corrected individually. DNG gives linear data (green channel, half resolution); the manufacturer's lens/vignetting correction stored in the DNG is not applied. Do not mix DNG and JPG within a series.</p>
+    <label class="filebtn">Choose photos <input id="files" type="file" accept="image/*,.dng,image/x-adobe-dng" multiple></label>
     <div class="slots" id="slots"></div>
+    <h3>Reference images (optional)</h3>
+    <p class="hint">Same series <b>without sample</b> (empty dish or background only), camera and settings unchanged: 45°, 135°, 225°, 315°, optionally a reference dark frame. With all four, the analysis divides by them instead of estimating the background from the image; this removes uneven LED brightness and the LED reflections in the dish wall. The dish circle of the measurement is used, so the camera must not move.</p>
+    <label class="filebtn">Choose reference photos <input id="refFiles" type="file" accept="image/*,.dng,image/x-adobe-dng" multiple></label>
+    <div class="slots" id="refSlots"></div>
+    <p class="progress" id="imgProg"></p>
     <p class="warn" id="imgWarn"></p>
+    <p class="warn" id="consWarn"></p>
   </section>
 
   <!-- 4 Schale -->
@@ -114,13 +141,17 @@
         <label>Layer 2 thickness (mm, 0 = none) <input id="pT2" type="number" step="0.1" value="0"></label>
         <label>Layer 2 refractive index <input id="pN2" type="number" step="0.01" value="1.59"></label>
         <label>LED pitch in stick (mm) <input id="pPitch" type="number" step="0.1" value="6.4"></label>
-        <label>Height high-pass (mm) <input id="pHp" type="number" step="0.1" value="3.4"></label>
+        <label>Height high-pass (mm, 0 = off) <input id="pHp" type="number" step="0.1" min="0" value="3.4"></label>
         <label class="inline"><input id="pAutoRot" type="checkbox" checked> Image rotation automatic</label>
         <label>Image rotation (°) <input id="pRot" type="number" step="0.5" value="-94.8"></label>
         <label>Mirroring <select id="pMirror"><option value="-1">−1</option><option value="1">+1</option></select></label>
         <label class="inline"><input id="pSmooth" type="checkbox" checked> edge-preserving smoothing</label>
         <label class="inline"><input id="pSign" type="checkbox"> Invert sign</label>
+        <label class="inline"><input id="pUseRef" type="checkbox" checked> use reference images (if all four loaded)</label>
+        <label class="inline"><input id="pAutoReflect" type="checkbox" checked> mask LED reflections automatically</label>
+        <label>Reflection threshold (× local brightness) <input id="pReflRatio" type="number" step="0.1" min="1.2" value="2.0"></label>
       </div>
+      <p class="hint">High-pass: removes large-scale height drift (dish bending, illumination residue). For calibrated heights in µm over large areas set it to 0.</p>
     </details>
     <div class="progress" id="progress"></div>
   </section>
@@ -136,6 +167,7 @@
           <option value="d2">Difference 135°−315°</option><option value="i45">Single image 45°</option>
           <option value="i135">Single image 135°</option><option value="i225">Single image 225°</option>
           <option value="i315">Single image 315°</option>
+          <option value="refl">Masks (reflections, glints)</option>
         </select>
       </label>
       <label class="inline"><input id="brush" type="checkbox"> Exclude area (paint)</label>
@@ -153,11 +185,41 @@
     <canvas id="view3d" class="view3d"></canvas>
     <label class="grow">Exaggeration <span id="exVal">0.15</span>
       <input id="ex" type="range" min="0.02" max="0.6" step="0.01" value="0.15"></label>
-    <p class="hint">Height without units (relative shape, uncalibrated). The sign is an assumption: use “Invert sign” if needed.</p>
+    <p class="hint" id="hint3d">Height without units (relative shape, uncalibrated). The sign is an assumption: use “Invert sign” if needed.</p>
+  </section>
+
+  <!-- 7 Kalibrierung -->
+  <section class="card" id="sec-cal">
+    <h2>7 · Calibration (optional)</h2>
+    <p class="hint">Measure a transparent spherical cap with known radius of curvature (e.g. a plano-convex lens, flat side down, 3–10 mm diameter) with the same setup and settings, preferably with reference images and high-pass 0. Then tick “Mark lens” and tap three points on the lens rim in the result image above. The fit compares the measured gradient with the true slope of the cap.</p>
+    <div class="row wrap">
+      <label class="inline"><input id="calMark" type="checkbox"> Mark lens (3 taps on the result)</label>
+      <label>Radius of curvature R (mm) <input id="calR" type="number" step="0.1" min="0.1" value="10" class="num"></label>
+      <label>Surface <select id="calConvex"><option value="1">convex</option><option value="0">concave</option></select></label>
+      <label>n of lens <input id="calN" type="number" step="0.01" min="1" value="1.5" class="num"></label>
+      <button id="btnCalFit" class="primary">Fit</button>
+    </div>
+    <div class="hint" id="calOut"></div>
+    <table class="caltable" id="calTable"></table>
+    <div class="row wrap">
+      <button id="btnCalSave">Save calibration</button>
+      <button id="btnCalClear">Clear saved calibration</button>
+    </div>
+    <p class="hint" id="calSaved"></p>
+    <div class="row wrap">
+      <label class="inline"><input id="calApply" type="checkbox"> Apply saved calibration (height in µm)</label>
+      <label>Sample refractive index
+        <select id="calNSample"><option value="1.335">agar 1.335</option><option value="1.5">glass 1.5</option><option value="">same as calibration object</option></select>
+      </label>
+    </div>
+    <p class="warn" id="calWarn"></p>
+    <p class="hint">Approximations: the signal is assumed proportional to the slope (check the linearity table). Transfer to another refractive index uses the thin-prism factor (n<sub>cal</sub>−1)/(n<sub>sample</sub>−1). This is valid only for transparent, refracting samples in the same setup (LED height, camera, background, resolution, smoothing); matte, scattering colonies are not covered. The absolute height offset stays undetermined.</p>
   </section>
 </main>
 
 <script src="js/processing.js"></script>
+<script src="js/dng.js"></script>
+<script src="js/camera.js"></script>
 <script src="js/esp.js"></script>
 <script src="js/viewer3d.js"></script>
 <script src="js/app.js"></script>
