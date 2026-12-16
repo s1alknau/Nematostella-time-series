@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Oblique-Light Topography</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+  <h1>Oblique-Light Topography</h1>
+  <span id="conn" class="pill off">ESP32: not connected</span>
+</header>
+
+<main>
+  <!-- 1 Verbindung und Licht -->
+  <section class="card" id="sec-esp">
+    <h2>1 · ESP32 and light</h2>
+    <div class="row">
+      <label class="grow">Address
+        <input id="espAddr" type="text" inputmode="url" placeholder="http://192.168.4.1">
+      </label>
+      <button id="btnConnect">Connect</button>
+    </div>
+    <p class="hint" id="espInfo">Join the WiFi <b>OLT-ILLUM</b> (password <code>oltillum</code>). Android: confirm “Stay connected without internet”.</p>
+    <div class="btns" id="stickBtns">
+      <button data-cmd="P O">Off</button>
+      <button data-cmd="P A">All</button>
+      <button data-cmd="M 1">45° (D)</button>
+      <button data-cmd="M 2">135° (C)</button>
+      <button data-cmd="M 4">225° (B)</button>
+      <button data-cmd="M 8">315° (A)</button>
+    </div>
+    <div class="row wrap">
+      <label>Colour
+        <select id="color">
+          <option value="0 1 0">Green</option><option value="1 0 0">Red</option>
+          <option value="0 0 1">Blue</option><option value="1 1 1">White</option>
+        </select>
+      </label>
+      <label class="grow">Brightness <span id="brightVal">255</span>
+        <input id="bright" type="range" min="5" max="255" value="255">
+      </label>
+      <label>LEDs per stick
+        <select id="segment">
+          <option value="0 7">all 8</option><option value="3 4">middle 2</option>
+          <option value="2 5">middle 4</option>
+        </select>
+      </label>
+      <button id="btnApplyLight">Apply</button>
+    </div>
+  </section>
+
+  <!-- 2 Aufnahme -->
+  <section class="card" id="sec-seq">
+    <h2>2 · Capture series</h2>
+    <p class="hint">Mount the phone rigidly and use pro mode: fixed exposure, fixed ISO, fixed white balance, manual focus. Darken the room; white background under the dish.</p>
+    <ol class="steps" id="steps"></ol>
+    <div id="stepNow" class="stepnow">Ready.</div>
+    <div class="row wrap">
+      <button id="btnSeqStart" class="primary">Start</button>
+      <button id="btnSeqPrev">Back</button>
+      <button id="btnSeqNext" class="primary">Next</button>
+      <button id="btnSeqStop">Stop</button>
+      <label class="inline"><input id="seqAuto" type="checkbox"> advance automatically every
+        <input id="seqAutoSec" type="number" min="2" max="60" value="6" class="num"> s</label>
+    </div>
+  </section>
+
+  <!-- 3 Bilder -->
+  <section class="card" id="sec-img">
+    <h2>3 · Images</h2>
+    <p class="hint">Select five photos (JPG/PNG). They are sorted by capture time and assigned in order: dark frame, 45°, 135°, 225°, 315°. Each assignment can be corrected individually. RAW (DNG) is not supported yet.</p>
+    <label class="filebtn">Choose photos <input id="files" type="file" accept="image/*" multiple></label>
+    <div class="slots" id="slots"></div>
+    <p class="warn" id="imgWarn"></p>
+  </section>
+
+  <!-- 4 Schale -->
+  <section class="card" id="sec-dish">
+    <h2>4 · Mark the dish</h2>
+    <p class="hint">Tap three points on the dish rim. Then drag the circle to move it and adjust the radius.</p>
+    <div class="canvaswrap"><canvas id="dishCanvas" class="empty"></canvas></div>
+    <div class="row wrap">
+      <button id="btnDishReset">Mark again</button>
+      <label class="grow">Radius <input id="dishR" type="range" min="50" max="150" value="100"></label>
+      <label>Dish Ø (mm) <input id="pDish" type="number" step="1" value="90" class="num"></label>
+    </div>
+  </section>
+
+  <!-- 5 Auswertung -->
+  <section class="card" id="sec-run">
+    <h2>5 · Analysis</h2>
+    <div class="row wrap">
+      <label>Sample
+        <select id="preset">
+          <option value="glass">Glass dish (test, 2 mm bottom)</option>
+          <option value="agar">Agar plate (3.5 mm agar + 1 mm PS)</option>
+          <option value="custom">custom values</option>
+        </select>
+      </label>
+      <label>Resolution
+        <select id="res"><option value="512">512 (fast)</option><option value="1024">1024 (fine, slow)</option></select>
+      </label>
+      <button id="btnRun" class="primary">Analyse</button>
+    </div>
+    <details>
+      <summary>Geometry and parameters</summary>
+      <div class="grid">
+        <label>Stick distance from centre (mm) <input id="pStickR" type="number" step="1" value="50"></label>
+        <label>LED height above sample (mm) <input id="pLedH" type="number" step="0.1" value="3"></label>
+        <label>Layer 1 thickness (mm) <input id="pT1" type="number" step="0.1" value="2"></label>
+        <label>Layer 1 refractive index <input id="pN1" type="number" step="0.01" value="1.5"></label>
+        <label>Layer 2 thickness (mm, 0 = none) <input id="pT2" type="number" step="0.1" value="0"></label>
+        <label>Layer 2 refractive index <input id="pN2" type="number" step="0.01" value="1.59"></label>
+        <label>LED pitch in stick (mm) <input id="pPitch" type="number" step="0.1" value="6.4"></label>
+        <label>Height high-pass (mm) <input id="pHp" type="number" step="0.1" value="3.4"></label>
+        <label class="inline"><input id="pAutoRot" type="checkbox" checked> Image rotation automatic</label>
+        <label>Image rotation (°) <input id="pRot" type="number" step="0.5" value="-94.8"></label>
+        <label>Mirroring <select id="pMirror"><option value="-1">−1</option><option value="1">+1</option></select></label>
+        <label class="inline"><input id="pSmooth" type="checkbox" checked> edge-preserving smoothing</label>
+        <label class="inline"><input id="pSign" type="checkbox"> Invert sign</label>
+      </div>
+    </details>
+    <div class="progress" id="progress"></div>
+  </section>
+
+  <!-- 6 Ergebnis -->
+  <section class="card" id="sec-res">
+    <h2>6 · Result</h2>
+    <div class="row wrap">
+      <label>View
+        <select id="view">
+          <option value="z">Pseudo-height</option><option value="dir">Gradient direction</option>
+          <option value="mag">Magnitude (contour)</option><option value="d1">Difference 45°−225°</option>
+          <option value="d2">Difference 135°−315°</option><option value="i45">Single image 45°</option>
+          <option value="i135">Single image 135°</option><option value="i225">Single image 225°</option>
+          <option value="i315">Single image 315°</option>
+        </select>
+      </label>
+      <label class="inline"><input id="brush" type="checkbox"> Exclude area (paint)</label>
+      <label>Brush (mm) <input id="brushMm" type="number" min="0.5" max="10" step="0.5" value="2" class="num"></label>
+      <button id="btnMaskClear">Clear mask</button>
+    </div>
+    <div class="canvaswrap"><canvas id="resCanvas" class="empty"></canvas></div>
+    <p class="hint" id="resInfo"></p>
+    <p class="legend" id="legend"></p>
+    <div class="row wrap">
+      <button id="btnPng">Save image (PNG)</button>
+      <button id="btnNpy">Save height (.npy + .json)</button>
+    </div>
+    <h3>3D view</h3>
+    <canvas id="view3d" class="view3d"></canvas>
+    <label class="grow">Exaggeration <span id="exVal">0.15</span>
+      <input id="ex" type="range" min="0.02" max="0.6" step="0.01" value="0.15"></label>
+    <p class="hint">Height without units (relative shape, uncalibrated). The sign is an assumption: use “Invert sign” if needed.</p>
+  </section>
+</main>
+
+<script src="js/processing.js"></script>
+<script src="js/esp.js"></script>
+<script src="js/viewer3d.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
