@@ -106,13 +106,13 @@ nav:
       - Extended Analysis: analysis/extended-analysis.md
       - Performance: analysis/performance.md
       - AVI Integration: analysis/avi-integration.md
-  - Oblique-Light Topography: oblique-light-topography.md
   - LSFT Plugin:
       - Overview: lsft/index.md
       - 3D-Printed Parts: lsft/3d-printed-parts.md
       - Hardware & Assembly: lsft/hardware.md
       - Pin & Connector Reference: lsft/pinout.md
       - Firmware: lsft/firmware.md
+  - Oblique-Light Topography: oblique-light-topography.md
 
 extra:
   generator: false
