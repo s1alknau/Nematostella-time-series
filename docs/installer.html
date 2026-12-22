@@ -265,6 +265,13 @@
       <tbody></tbody>
     </table>
 
+    <p id="galvo-warning" style="display:none; font-size:0.9rem; color:#f0b429;">
+      <strong>Switch the ±24 V of the galvo drivers off before you flash.</strong>
+      If the installer stops at &ldquo;Failed to initialize&rdquo;, use the
+      <a href="https://github.com/s1alknau/napari-lsft/tree/main/firmware/galvo#build-and-flash"
+         target="_blank" style="color:inherit;">esptool command</a>.
+    </p>
+
     <p class="section-title">2 — Flash firmware</p>
     <div class="install-row">
       <esp-web-install-button id="install-btn" manifest="firmware/manifest_esp32dev.json">
@@ -381,7 +388,31 @@
         .join("");
 
       s3hint.style.display = board.s3 ? "block" : "none";
+      document.getElementById("galvo-warning").style.display =
+        key === "lsft-galvo" ? "block" : "none";
     }
+
+    // Links from the LSFT firmware page open the installer with the right board
+    // selected (?board=lsft) and get a way back to that page.
+    const wanted = new URLSearchParams(location.search).get("board");
+    if (wanted && Object.hasOwn(BOARDS, wanted)) select.value = wanted;
+
+    const pageNav  = document.querySelector(".page-nav");
+    const ledNav   = pageNav.innerHTML;
+    const lsftNav  = `
+    <a class="prev" href="lsft/firmware/">
+      <span class="dir">&larr; Back</span>
+      <span class="title">LSFT Firmware</span>
+    </a>
+    <a class="next" href="lsft/troubleshooting/">
+      <span class="dir">Next &rarr;</span>
+      <span class="title">LSFT Troubleshooting</span>
+    </a>`;
+    function updateNav() {
+      pageNav.innerHTML = select.value.startsWith("lsft") ? lsftNav : ledNav;
+    }
+    select.addEventListener("change", updateNav);
+    updateNav();
 
     select.addEventListener("change", updateBoard);
     updateBoard();
