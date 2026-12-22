@@ -1,28 +1,32 @@
-# 3D-Printed Parts — Galvo Box
+# 3D-Printed Parts
 
-The LSFT electronics live in one printed enclosure, the galvo box:
+All parts fit a 256 mm bed (Bambu Lab A1). Where a part needs support, use **tree supports** (Bambu Studio: *Support → Type → tree(auto)*).
 
-- the ESP32 for lasers and rotation,
-- the UC2 galvo board,
-- the ULN2003 stepper driver,
-- both galvo drivers,
-- the ±24 V supply.
+**Click a preview** to open the 3D viewer: drag to rotate, scroll to zoom.
 
-Every part fits a 256 × 256 × 256 mm bed (Bambu Lab A1), and every file is already in print orientation.
+## LSFT adapter
 
-> **Supports:** where a part needs support, use **tree supports**
-> (Bambu Studio: *Support → Type → tree(auto)*). They touch the part only at
-> a few points, come off cleanly, and keep the nut traps and counterbores free.
+The light path in the microscope stage. **Turn the parts before printing** as listed in the [adapter guide](adapter.md#printed-parts), which also shows every screw.
 
-How the parts go together, with every screw, is in [Hardware & Assembly](hardware.md).
+| Preview | File | Description | Qty |
+|---------|------|-------------|-----|
+| <span class="stl-thumb" data-stl="../STL/grundplatte_s6c.stl" data-title="Base plate"><canvas class="stl-thumb-canvas" width="340" height="240" aria-label="Base plate"></canvas></span> | [`grundplatte_s6c.stl`](STL/grundplatte_s6c.stl) | Base plate, carries the whole light path | 1 |
+| <span class="stl-thumb" data-stl="../STL/galvohalter_s7.stl" data-title="Galvo holder"><canvas class="stl-thumb-canvas" width="340" height="240" aria-label="Galvo holder"></canvas></span> | [`galvohalter_s7.stl`](STL/galvohalter_s7.stl) | Galvo holder with slots for the alignment | 1 |
+| <span class="stl-thumb" data-stl="../STL/haube_s6.stl" data-title="Hood"><canvas class="stl-thumb-canvas" width="340" height="240" aria-label="Hood"></canvas></span> | [`haube_s6.stl`](STL/haube_s6.stl) | Hood, print in **black** | 1 |
+| <span class="stl-thumb" data-stl="../STL/probenraum_s4c.stl" data-title="Sample chamber"><canvas class="stl-thumb-canvas" width="340" height="240" aria-label="Sample chamber"></canvas></span> | [`probenraum_s4c.stl`](STL/probenraum_s4c.stl) | Sample chamber, **PETG, ≥ 4 walls, 100 % infill** | 1 |
+| <span class="stl-thumb" data-stl="../STL/dichtring_halter.stl" data-title="Seal holder"><canvas class="stl-thumb-canvas" width="340" height="240" aria-label="Seal holder"></canvas></span> | [`dichtring_halter.stl`](STL/dichtring_halter.stl) | Seal holder for the O-rings | 2 |
+| <span class="stl-thumb" data-stl="../STL/lagerbuchse_innen.stl" data-title="Inner bush"><canvas class="stl-thumb-canvas" width="340" height="240" aria-label="Inner bush"></canvas></span> | [`lagerbuchse_innen.stl`](STL/lagerbuchse_innen.stl) | Inner capillary bush | 1 |
+| <span class="stl-thumb" data-stl="../STL/lagerbuchse_aussen.stl" data-title="Outer bush"><canvas class="stl-thumb-canvas" width="340" height="240" aria-label="Outer bush"></canvas></span> | [`lagerbuchse_aussen.stl`](STL/lagerbuchse_aussen.stl) | Outer capillary bush | 1 |
+| <span class="stl-thumb" data-stl="../STL/wellenadapter_v4.stl" data-title="Shaft coupler"><canvas class="stl-thumb-canvas" width="340" height="240" aria-label="Shaft coupler"></canvas></span> | [`wellenadapter_v4.stl`](STL/wellenadapter_v4.stl) | Shaft coupler, motor to capillary | 1 |
+| <span class="stl-thumb" data-stl="../STL/faserbock.stl" data-title="Fibre holder"><canvas class="stl-thumb-canvas" width="340" height="240" aria-label="Fibre holder"></canvas></span> | [`faserbock.stl`](STL/faserbock.stl) | Fibre holder for the FC socket | 1 |
+| <span class="stl-thumb" data-stl="../STL/kollimatorschlitten_v2.stl" data-title="Collimator slide"><canvas class="stl-thumb-canvas" width="340" height="240" aria-label="Collimator slide"></canvas></span> | [`kollimatorschlitten_v2.stl`](STL/kollimatorschlitten_v2.stl) | Collimator slide | 1 |
+| <span class="stl-thumb" data-stl="../STL/klemmring_6.stl" data-title="Clamp ring 6"><canvas class="stl-thumb-canvas" width="340" height="240" aria-label="Clamp ring 6"></canvas></span> | [`klemmring_6.stl`](STL/klemmring_6.stl) | Clamp ring for the collimator lens | 1 |
+| <span class="stl-thumb" data-stl="../STL/linsenschlitten_s6b.stl" data-title="Focus lens slide"><canvas class="stl-thumb-canvas" width="340" height="240" aria-label="Focus lens slide"></canvas></span> | [`linsenschlitten_s6b.stl`](STL/linsenschlitten_s6b.stl) | Focus lens slide | 1 |
+| <span class="stl-thumb" data-stl="../STL/klemmring_12.stl" data-title="Clamp ring 12"><canvas class="stl-thumb-canvas" width="340" height="240" aria-label="Clamp ring 12"></canvas></span> | [`klemmring_12.stl`](STL/klemmring_12.stl) | Clamp ring for the focus lens | 1 |
 
-> **Source of truth:** the files are maintained in
-> [napari-lsft/hardware/galvo-box](https://github.com/s1alknau/napari-lsft/tree/main/hardware/galvo-box)
-> and copied here when the site is built.
+## Galvo box
 
-## Parts
-
-Each part is **rendered in your browser** from its STL. **Click a preview to open an interactive 3D viewer**: drag to rotate, scroll to zoom.
+The enclosure for the electronics. These files are already in print orientation. Screws and assembly are in the [galvo box guide](hardware.md#hardware).
 
 | Preview | File | Description | Qty |
 |---------|------|-------------|-----|
@@ -37,4 +41,4 @@ Each part is **rendered in your browser** from its STL. **Click a preview to ope
 | <span class="stl-thumb" data-stl="../STL/Adapter_ULN2003.stl" data-title="ULN2003 adapter"><canvas class="stl-thumb-canvas" width="340" height="240" aria-label="ULN2003 adapter"></canvas></span> | [`Adapter_ULN2003.stl`](STL/Adapter_ULN2003.stl) | Adapter plate for the ULN2003 stepper driver | 1 |
 | <span class="stl-thumb" data-stl="../STL/Kabelblende_Netzteil_v2_2teilig.stl" data-title="Mains cable plate"><canvas class="stl-thumb-canvas" width="340" height="240" aria-label="Mains cable plate"></canvas></span> | [`Kabelblende_Netzteil_v2_2teilig.stl`](STL/Kabelblende_Netzteil_v2_2teilig.stl) | Two-part snap-in plate for the mains cable (both halves in one file) | 1 |
 
-The screws, nuts and feet for these parts are listed in [Hardware & Assembly](hardware.md#hardware).
+The files are maintained in [napari-lsft/hardware](https://github.com/s1alknau/napari-lsft/tree/main/hardware).

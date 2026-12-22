@@ -8,9 +8,9 @@ the relevant ones in before building. The copies are git-ignored.
 Sources:
   * this repo (recording plugin): CHANGELOG.md, Nematostella_circadian_cycle.md
   * the analysis plugin (napari-hdf5-activity): README + guides
-  * the LSFT plugin (napari-lsft): README + demo asset, the galvo box
-    assembly guide with its renders and print files, the pin reference and
-    the firmware README
+  * the LSFT plugin (napari-lsft): README + demo asset, the assembly guides
+    of the LSFT adapter and the galvo box with their renders and print files,
+    the pin reference, the firmware README and the troubleshooting page
 
 Each external repo location is resolved in this order:
   1. env var ANALYSIS_REPO / LSFT_REPO (used by the CI workflow)
@@ -51,38 +51,20 @@ ANALYSIS_ASSETS = {
     "docs/entrainment_protocol_EN.txt": "entrainment_protocol_EN.txt",
 }
 
-# LSFT plugin (napari-lsft): a single README page -> docs/lsft/index.md
-LSFT_MAPPING = {
-    "README.md": "index.md",
-}
-
 # Demo asset referenced by the LSFT README (copied next to the page)
 LSFT_ASSETS = {
     "examples/lsft_nema_hd_anim.gif": "lsft_nema_hd_anim.gif",
 }
 
-# The LSFT README points at the asset via its repo-relative path; the copy sits
-# next to the page, so flatten the path.
 _LSFT_BLOB = "https://github.com/s1alknau/napari-lsft/blob/main/"
 _LSFT_TREE = "https://github.com/s1alknau/napari-lsft/tree/main/"
-
-LSFT_REWRITES = [
-    # The GIF is copied next to the page, so its link just loses the folder.
-    ("examples/lsft_nema_hd_anim.gif", "lsft_nema_hd_anim.gif"),
-    # Everything else the LSFT README points at lives only in that repo, not
-    # in docs/. Repo-relative links are right on GitHub but dangle on the
-    # site ("target lsft/firmware/README.md is not found among documentation
-    # files"), so they are rewritten to absolute GitHub URLs here instead of
-    # being changed in the README.
-    ("(acquisition/acquire_lsft.py)", f"({_LSFT_BLOB}acquisition/acquire_lsft.py)"),
-    ("(firmware/README.md)", "(firmware.md)"),
-    ("(firmware/)", "(firmware.md)"),
-    ("(hardware/galvo-box/README.md)", "(hardware.md)"),
-]
 
 # Further LSFT pages, laid out like the Recording Plugin section:
 #   napari-lsft path                  -> docs/lsft/<page>
 LSFT_PAGES = {
+    "README.md": "index.md",
+    "TROUBLESHOOTING.md": "troubleshooting.md",
+    "hardware/lsft-adapter/README.md": "adapter.md",
     "hardware/galvo-box/README.md": "hardware.md",
     "firmware/PINOUT.md": "pinout.md",
     "firmware/README.md": "firmware.md",
@@ -90,16 +72,13 @@ LSFT_PAGES = {
 # Links between those pages stay on the site; the 3D-printed parts page
 # (docs/lsft/3d-printed-parts.md, kept in this repo) serves the STL files.
 LSFT_PAGE_LINKS = {
-    "firmware/PINOUT.md": "pinout.md",
-    "firmware/README.md": "firmware.md",
-    "README.md": "index.md",
-    "hardware/galvo-box/README.md": "hardware.md",
+    **LSFT_PAGES,
+    "hardware/lsft-adapter/stl/": "3d-printed-parts.md",
     "hardware/galvo-box/stl/": "3d-printed-parts.md",
 }
-# Renders of the assembly guide and the print files
-GALVO_DIR = "hardware/galvo-box"
-GALVO_IMAGES = "images/galvo-box"
-GALVO_STL = "STL"
+# Folders with renders (images/) and print files (stl/) of the assembly guides
+LSFT_HARDWARE = ("hardware/lsft-adapter", "hardware/galvo-box")
+LSFT_STL = "STL"
 
 _LINK = re.compile(r"\]\(([^)\s]+)\)")
 
@@ -118,14 +97,19 @@ def rewrite_lsft_links(text: str, src_rel: str) -> str:
         if re.match(r"^(https?:|mailto:|#)", target):
             return m.group(0)
         path, _, anchor = target.partition("#")
+        # "Step 8 — Centre" is #step-8--centre on GitHub, #step-8-centre here
+        site_anchor = "#" + re.sub(r"-{2,}", "-", anchor) if anchor else ""
         anchor = f"#{anchor}" if anchor else ""
-        if base == GALVO_DIR and path.startswith("images/"):
-            return f"]({GALVO_IMAGES}/{path[len('images/'):]})"
         full = posixpath.normpath(posixpath.join(base, path))
+        if base in LSFT_HARDWARE and path.startswith("images/"):
+            name = posixpath.basename(base)
+            return f"](images/{name}/{path[len('images/'):]})"
+        if full in LSFT_ASSETS:
+            return f"]({LSFT_ASSETS[full]})"
         if path.endswith("/"):
             full += "/"
         if full in LSFT_PAGE_LINKS:
-            return f"]({LSFT_PAGE_LINKS[full]}{anchor})"
+            return f"]({LSFT_PAGE_LINKS[full]}{site_anchor})"
         if full.endswith("/"):
             return f"]({_LSFT_TREE}{full.rstrip('/')})"
         return f"]({_LSFT_BLOB}{full}{anchor})"
@@ -240,13 +224,6 @@ def main() -> None:
               "if the repo is still private and CI could not check it out.")
     else:
         print(f"lsft repo: {lsft_repo}")
-        for src_rel, dst_name in LSFT_MAPPING.items():
-            src = lsft_repo / src_rel
-            if not src.exists():
-                print(f"WARNING: {src_rel} not found in LSFT repo, skipping")
-                continue
-            copy_markdown_with_rewrites(src, DOCS / "lsft" / dst_name, LSFT_REWRITES)
-
         for src_rel, dst_name in LSFT_ASSETS.items():
             src = lsft_repo / src_rel
             if not src.exists():
@@ -265,11 +242,12 @@ def main() -> None:
             dst.write_text(text, encoding="utf-8")
             print(f"copied {src_rel} -> {dst.relative_to(ROOT)} (links rewritten)")
 
-        galvo = lsft_repo / GALVO_DIR
-        for img in sorted((galvo / "images").glob("*.png")):
-            copy(img, DOCS / "lsft" / GALVO_IMAGES / img.name)
-        for stl in sorted((galvo / "stl").glob("*.stl")):
-            copy(stl, DOCS / "lsft" / GALVO_STL / stl.name)
+        for folder in LSFT_HARDWARE:
+            src = lsft_repo / folder
+            for img in sorted((src / "images").glob("*.png")):
+                copy(img, DOCS / "lsft" / "images" / src.name / img.name)
+            for stl in sorted((src / "stl").glob("*.stl")):
+                copy(stl, DOCS / "lsft" / LSFT_STL / stl.name)
 
 
 if __name__ == "__main__":

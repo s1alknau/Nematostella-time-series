@@ -65,8 +65,10 @@ from synchronized image capture to automated activity analysis.</p>
     light-sheet data, with the ESP32 and galvo electronics in a printed box.
 
     [:octicons-arrow-right-24: Overview](lsft/index.md) ·
-    [Hardware](lsft/hardware.md) ·
-    [3D-printed parts](lsft/3d-printed-parts.md)
+    [LSFT adapter](lsft/adapter.md) ·
+    [Galvo box](lsft/hardware.md) ·
+    [3D-printed parts](lsft/3d-printed-parts.md) ·
+    [Troubleshooting](lsft/troubleshooting.md)
 
 </div>
 

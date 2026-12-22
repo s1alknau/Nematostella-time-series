@@ -109,9 +109,11 @@ nav:
   - LSFT Plugin:
       - Overview: lsft/index.md
       - 3D-Printed Parts: lsft/3d-printed-parts.md
-      - Hardware & Assembly: lsft/hardware.md
+      - "LSFT Adapter: Assembly & Alignment": lsft/adapter.md
+      - "Galvo Box: Assembly": lsft/hardware.md
       - Pin & Connector Reference: lsft/pinout.md
       - Firmware: lsft/firmware.md
+      - Troubleshooting: lsft/troubleshooting.md
   - Oblique-Light Topography: oblique-light-topography.md
 
 extra:
