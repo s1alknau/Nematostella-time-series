@@ -244,7 +244,7 @@ def main() -> None:
 
         for folder in LSFT_HARDWARE:
             src = lsft_repo / folder
-            for img in sorted((src / "images").glob("*.png")):
+            for img in sorted((src / "images").glob("*.*")):  # png, webp
                 copy(img, DOCS / "lsft" / "images" / src.name / img.name)
             for stl in sorted((src / "stl").glob("*.stl")):
                 copy(stl, DOCS / "lsft" / LSFT_STL / stl.name)
