@@ -235,7 +235,7 @@
 <body>
 
   <div class="card">
-    <h1>Nematostella LED Controller</h1>
+    <h1 id="page-title">Nematostella LED Controller</h1>
     <h2>Firmware Web Installer</h2>
 
     <div class="requirements">
@@ -265,7 +265,7 @@
       <tbody></tbody>
     </table>
 
-    <p id="galvo-warning" style="display:none; font-size:0.9rem; color:#f0b429;">
+    <p id="galvo-warning" style="display:none; font-size:0.9rem; color:#f0b429; margin-bottom:20px;">
       <strong>Switch the ±24 V of the galvo drivers off before you flash.</strong>
       If the installer stops at &ldquo;Failed to initialize&rdquo;, use the
       <a href="https://github.com/s1alknau/napari-lsft/tree/main/firmware/galvo#build-and-flash"
@@ -409,7 +409,10 @@
       <span class="title">LSFT Troubleshooting</span>
     </a>`;
     function updateNav() {
-      pageNav.innerHTML = select.value.startsWith("lsft") ? lsftNav : ledNav;
+      const lsft = select.value.startsWith("lsft");
+      pageNav.innerHTML = lsft ? lsftNav : ledNav;
+      document.getElementById("page-title").textContent =
+        lsft ? "Light Sheet Tomograph (LSFT)" : "Nematostella LED Controller";
     }
     select.addEventListener("change", updateNav);
     updateNav();
