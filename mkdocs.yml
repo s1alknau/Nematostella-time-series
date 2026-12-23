@@ -108,9 +108,12 @@ nav:
       - AVI Integration: analysis/avi-integration.md
   - LSFT Plugin:
       - Overview: lsft/index.md
-      - 3D-Printed Parts: lsft/3d-printed-parts.md
-      - "LSFT Adapter: Assembly & Alignment": lsft/adapter.md
-      - "Galvo Box: Assembly": lsft/hardware.md
+      - Parts:
+          - Purchased Components: lsft/components.md
+          - 3D-Printed Parts: lsft/3d-printed-parts.md
+      - Assembly:
+          - "LSFT Adapter: Assembly & Alignment": lsft/adapter.md
+          - "Galvo Box: Assembly": lsft/hardware.md
       - Pin & Connector Reference: lsft/pinout.md
       - Firmware: lsft/firmware.md
       - Troubleshooting: lsft/troubleshooting.md

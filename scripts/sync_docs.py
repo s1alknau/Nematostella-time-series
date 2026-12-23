@@ -62,6 +62,7 @@ _LSFT_TREE = "https://github.com/s1alknau/napari-lsft/tree/main/"
 # Further LSFT pages, laid out like the Recording Plugin section:
 #   napari-lsft path                  -> docs/lsft/<page>
 LSFT_PAGES = {
+    "hardware/COMPONENTS.md": "components.md",
     "README.md": "index.md",
     "TROUBLESHOOTING.md": "troubleshooting.md",
     "hardware/lsft-adapter/README.md": "adapter.md",

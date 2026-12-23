@@ -1,5 +1,7 @@
 # 3D-Printed Parts
 
+Everything you print yourself. What you have to buy is in [Purchased Components](components.md).
+
 All parts fit a 256 mm bed (Bambu Lab A1). Where a part needs support, use **tree supports** (Bambu Studio: *Support → Type → tree(auto)*).
 
 **Click a preview** to open the 3D viewer: drag to rotate, scroll to zoom.
@@ -26,7 +28,7 @@ The light path in the microscope stage. **Turn the parts before printing** as li
 
 ## Galvo box
 
-The enclosure for the electronics. These files are already in print orientation. Screws and assembly are in the [galvo box guide](hardware.md#hardware).
+The enclosure for the electronics. These files are already in print orientation. Screws and assembly are in the [galvo box guide](hardware.md#screws).
 
 | Preview | File | Description | Qty |
 |---------|------|-------------|-----|
