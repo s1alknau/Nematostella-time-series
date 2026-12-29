@@ -51,9 +51,10 @@ ANALYSIS_ASSETS = {
     "docs/entrainment_protocol_EN.txt": "entrainment_protocol_EN.txt",
 }
 
-# Demo asset referenced by the LSFT README (copied next to the page)
+# Images the LSFT README shows (copied next to the page)
 LSFT_ASSETS = {
     "examples/lsft_nema_hd_anim.gif": "lsft_nema_hd_anim.gif",
+    "docs/test_scene.png": "test_scene.png",
 }
 
 _LSFT_BLOB = "https://github.com/s1alknau/napari-lsft/blob/main/"
